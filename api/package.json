@@ -3,6 +3,7 @@
   "private": true,
   "main": "index.js",
   "scripts": {
+    "dev": "node --watch --env-file=../.env index.js",
     "start": "node --env-file=../.env index.js"
   },
   "dependencies": {

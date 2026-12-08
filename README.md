@@ -8,7 +8,7 @@
 ![ภาพรวม: DBeaver, Browser และ api (Node) อยู่ในเครื่องเรา ต่อเข้า PostgreSQL ใน Docker ผ่าน localhost:5432](docs/images/architecture-dev.png)
 
 - **Docker ใช้รันแค่ฐานข้อมูล** (PostgreSQL) ไม่ต้องลง Postgres ลงเครื่อง
-- **backend (Node.js) รันในเครื่องเราตามปกติ** ด้วย `npm start` แก้โค้ดได้ทันที
+- **backend (Node.js) รันในเครื่องเราตามปกติ** ด้วย `npm run dev` แก้โค้ดแล้ว restart ให้เอง
 - DBeaver และ backend ต่อเข้า db ผ่าน `localhost:5432` เหมือนกัน
 - ข้อมูลของ Postgres เก็บใน **volume `dbdata`** แยกจากตัว container
 
@@ -288,10 +288,20 @@ user / password / database                  // อ่านจาก .env ชุ
 ```powershell
 cd api
 npm install
-npm start
+npm run dev
 ```
 
-`npm start` = `node --env-file=../.env index.js` คืออ่านค่าจาก `.env` ที่โฟลเดอร์ด้านนอก แล้วรัน server
+`npm run dev` = `node --watch --env-file=../.env index.js`
+- `--env-file=../.env` → อ่านค่าจาก `.env` ที่โฟลเดอร์ด้านนอก (ชุดเดียวกับที่ Postgres ใช้)
+- `--watch` → **แก้โค้ดแล้วกด Save → server restart ให้เอง** ไม่ต้อง `Ctrl+C` แล้วรันใหม่ทุกครั้ง
+
+> 💡 `--watch` คือความสามารถแบบเดียวกับ **nodemon** ที่ติดมากับ Node.js 18 ขึ้นไปอยู่แล้ว เลยไม่ต้องลงแพ็กเกจเพิ่ม
+> ถ้าเจอโปรเจกต์อื่นที่ใช้ nodemon ก็คือเรื่องเดียวกัน: `npm install -D nodemon` แล้วตั้ง script เป็น `nodemon --env-file=../.env index.js`
+>
+> ส่วน `npm start` (ไม่มี watch) เก็บไว้ใช้ตอนรันจริงที่ไม่ได้แก้โค้ดแล้ว
+
+**ลอง auto-restart:** เปิด `api/index.js` เปลี่ยน `status: 'ok'` เป็น `status: 'ok from my machine'` แล้วกด Save
+ดู terminal จะขึ้น `Restarting 'index.js'` → รีเฟรช http://localhost:3000 เห็นข้อความใหม่ทันที
 
 เห็น `API พร้อมที่ http://localhost:3000` แล้วเปิดเบราว์เซอร์:
 - http://localhost:3000 → `{"status":"ok","db_time":...}` = api คุยกับ db ได้แล้ว
@@ -303,7 +313,7 @@ npm start
 |---|---|
 | `ECONNREFUSED 127.0.0.1:5432` | db ยังไม่ขึ้น → `docker compose ps` / หรือ `DB_PORT` ใน `.env` ไม่ตรงกับที่เปิด |
 | `password authentication failed` | ดูตารางในขั้นที่ 3 (สาเหตุเดียวกับ DBeaver) |
-| `.env: not found` | ไม่ได้ทำขั้นที่ 1 หรือรัน `npm start` นอกโฟลเดอร์ `api` |
+| `.env: not found` | ไม่ได้ทำขั้นที่ 1 หรือรัน `npm run dev` นอกโฟลเดอร์ `api` |
 | `EADDRINUSE :::3000` | มีโปรแกรมอื่นใช้พอร์ต 3000 อยู่ ปิดตัวนั้นก่อน |
 
 ---
@@ -325,7 +335,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/todos -ContentType 'ap
 
 ### 5.2 ลบ container แต่ข้อมูลยังอยู่ (volume)
 
-ปล่อย `npm start` รันไว้ แล้วในอีก terminal:
+ปล่อย `npm run dev` รันไว้ แล้วในอีก terminal:
 
 ```powershell
 docker compose down
@@ -361,7 +371,7 @@ docker network ls
 
 ## ขั้นที่ 6 · เก็บกวาด
 
-1. หน้าต่างที่รัน `npm start` กด `Ctrl+C` เพื่อหยุด backend
+1. หน้าต่างที่รัน `npm run dev` กด `Ctrl+C` เพื่อหยุด backend
 2. ลบของใน Docker:
 
 ```powershell
@@ -397,7 +407,7 @@ CMD ["node", "index.js"]      # เปิด container แล้วให้ร�
 
 ### 2. Build และรัน
 
-ถ้า `npm start` จากส่วนหลักยังรันอยู่ ให้ `Ctrl+C` ก่อน (ไม่งั้นพอร์ต 3000 จะชนกัน) แล้ว:
+ถ้า `npm run dev` จากส่วนหลักยังรันอยู่ ให้ `Ctrl+C` ก่อน (ไม่งั้นพอร์ต 3000 จะชนกัน) แล้ว:
 
 ```powershell
 docker compose --profile full up -d --build
@@ -417,7 +427,7 @@ docker compose --profile full ps
 |---|---|---|
 | api ต่อ db ที่ | `localhost:5432` | `db:5432` |
 | ตั้งค่าจาก | `.env` (ไม่มี DB_HOST → localhost) | `compose.yaml` ตั้ง `DB_HOST: db` ให้ |
-| แก้โค้ดแล้ว | รัน `npm start` ใหม่ | ต้อง `up -d --build` ใหม่ |
+| แก้โค้ดแล้ว | กด Save แล้ว restart เอง (`--watch`) | ต้อง `up -d --build` ใหม่ |
 | เครื่องต้องมี Node | ต้องมี | ไม่ต้อง |
 
 > ❓ **ทำไมใน Docker ใช้ `localhost` ไม่ได้?** ใน container แต่ละตัว `localhost` หมายถึง **ตัวมันเอง** api จึงมองไม่เห็น db ด้วย localhost
@@ -425,7 +435,7 @@ docker compose --profile full ps
 
 ### 4. ลองแก้โค้ดดู
 
-แก้ข้อความใน `index.js` เช่นเปลี่ยน `status: 'ok'` เป็น `status: 'ok from docker'` แล้วรีเฟรช http://localhost:3000 → **ยังไม่เปลี่ยน** เพราะโค้ดถูก copy เข้า image ไปตอน build แล้ว ต้อง build ใหม่:
+แก้ข้อความ `status` ใน `index.js` อีกครั้ง เช่นเป็น `'ok from docker'` แล้วกด Save → รีเฟรช http://localhost:3000 → **ยังไม่เปลี่ยน** (ไม่มี `--watch` ช่วยแล้ว) เพราะโค้ดถูก copy เข้า image ไปตอน build แล้ว ต้อง build ใหม่:
 
 ```powershell
 docker compose --profile full up -d --build
@@ -449,7 +459,7 @@ docker image rm docker-workshop-api    # ลบ image ของ api ที่เ
 | `docker compose up -d` | สร้างและรัน service ใน compose.yaml แบบเบื้องหลัง (ส่วนหลัก = db) |
 | `docker compose ps` | ดูสถานะ container ของโปรเจกต์ |
 | `docker compose logs -f db` | ดู log ของ db ต่อเนื่อง (Ctrl+C ออก) |
-| `npm start` (ในโฟลเดอร์ api) | รัน backend ในเครื่องเรา |
+| `npm run dev` (ในโฟลเดอร์ api) | รัน backend ในเครื่องเรา แก้โค้ดแล้ว restart เอง |
 | `docker compose --profile full up -d --build` | ขั้นเสริม: build image ของ api แล้วรันใน Docker ด้วย |
 | `docker compose down` | ลบ container + network (volume ยังอยู่) |
 | `docker compose down -v` | ลบ volume ด้วย ข้อมูลหาย |
@@ -465,12 +475,12 @@ docker-workshop/
 ├─ docs/images/     รูปประกอบคู่มือ (icons: svgl / devicon / Lucide)
 └─ api/
    ├─ Dockerfile    สูตรสร้าง image ของ backend (ใช้ในขั้นเสริม)
-   ├─ package.json  npm start อ่านค่าจาก ../.env
+   ├─ package.json  npm run dev (watch) / npm start อ่านค่าจาก ../.env
    └─ index.js      GET /, GET /todos, POST /todos
 ```
 
 ## โจทย์ต่อยอด (ลองทำเอง)
 
-1. เพิ่ม endpoint `PATCH /todos/:id` เพื่อติ๊ก done แล้วรัน `npm start` ใหม่ ดูผลใน DBeaver
+1. เพิ่ม endpoint `PATCH /todos/:id` เพื่อติ๊ก done (กด Save แล้ว server restart เอง) แล้วดูผลใน DBeaver
 2. เปลี่ยนพอร์ตของ Postgres ฝั่งเครื่องเราเป็น 5433 (แก้ `DB_PORT` ใน `.env`) แล้วให้ทั้ง DBeaver และ backend ยังต่อได้
 3. เพิ่ม service `adminer` (image: `adminer`, ports `8080:8080`) แล้วลองต่อ db ผ่านเว็บแทน DBeaver ใช้ Server = `db`
