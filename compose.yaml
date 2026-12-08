@@ -1,0 +1,36 @@
+services:
+  # ฐานข้อมูล PostgreSQL
+  db:
+    image: postgres:16-alpine
+    container_name: workshop-db
+    env_file: .env
+    ports:
+      # ซ้าย = พอร์ตในเครื่องเรา (DBeaver ต่อที่นี่), ขวา = พอร์ตใน container
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data              # ที่เก็บข้อมูล ลบ container แล้วข้อมูลยังอยู่
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro   # รันครั้งแรกครั้งเดียว ตอน volume ยังว่าง
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Backend (Node.js + Express) — ขั้นเสริม (ไม่บังคับ): แพ็ก api เข้า Docker
+  # ปกติไม่ขึ้นกับ `docker compose up` ต้องสั่ง `docker compose --profile full up -d --build`
+  api:
+    profiles: ["full"]
+    build: ./api
+    container_name: workshop-api
+    env_file: .env
+    environment:
+      DB_HOST: db     # ชื่อ service ด้านบน ไม่ใช่ localhost
+      DB_PORT: 5432   # พอร์ตใน network ของ Docker เสมอ (ทับค่า DB_PORT จาก .env)
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy   # รอให้ db พร้อมรับ connection ก่อน
+
+volumes:
+  dbdata:
